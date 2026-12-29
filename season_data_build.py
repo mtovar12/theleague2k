@@ -176,6 +176,18 @@ for year in SLEEPER_YEARS:
             return dict(roster=rid, team=(md.get("team_name") or handle or "—").strip(), personId=sleeper_handle_to_person.get(handle.lower()), conference=conf,
                         logo=md.get("avatar") or (f"https://sleepercdn.com/avatars/thumbs/{u['avatar']}" if u.get("avatar") else ""))
         for wk, ms in rec["matchups"].items():
+            labels = {}
+            for bracket in ("winners_bracket", "losers_bracket"):
+                for game in rec.get(bracket) or []:
+                    if int(wk) != int(rec.get("playoff_week_start") or 14) + game["r"] - 1:
+                        continue
+                    label = {1: "First round", 2: "Semifinal"}.get(game["r"], "Final")
+                    label = {1: "Final", 3: "Third place", 5: "Fifth place"}.get(game.get("p"), label)
+                    if bracket == "losers_bracket":
+                        label = "Consolation · " + label
+                    elif label == "Final":
+                        label = "Conference final"
+                    labels[frozenset((game.get("t1"), game.get("t2")))] = label
             by = {}
             for m in ms:
                 if m.get("matchup_id") is not None:
@@ -196,7 +208,8 @@ for year in SLEEPER_YEARS:
                         out.append(dict(name=info["name"], pos=info["pos"], nfl=info["nfl"], sid=str(pid), pts=round(float(pts.get(pid, 0) or 0), 2), starter=pid in starters))
                     out.sort(key=lambda p: (not p["starter"], -p["pts"]))
                     return out
-                weeks_by.setdefault(int(wk), []).append(dict(conference=conf,
+                label = labels.get(frozenset((a["roster_id"], b["roster_id"])))
+                weeks_by.setdefault(int(wk), []).append(dict(conference=conf, **({"round": label} if label else {}),
                     home={**team_of(a["roster_id"]), "score": round(pa, 2), "lineup": lineup(a)},
                     away={**team_of(b["roster_id"]), "score": round(pb, 2), "lineup": lineup(b)}))
     weeks = [dict(week=w, matchups=weeks_by[w]) for w in sorted(weeks_by)]

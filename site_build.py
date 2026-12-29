@@ -33,7 +33,7 @@ HEAD = """<!doctype html>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://sleepercdn.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=sb26">
 </head>
 <body data-page="{slug}">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -61,9 +61,9 @@ FOOT = """  </main>
     </div>
     <div class="shell footer-bottom"><span>Est. 2014</span><span>AFC red · NFC blue</span><span>Built for the group chat</span></div>
   </footer>
-  <script src="players.js"></script>
-  <script src="data.js"></script>
-  <script src="app.js"></script>
+  <script src="players.js?v=sb26"></script>
+  <script src="data.js?v=sb26"></script>
+  <script src="app.js?v=sb26"></script>
 </body>
 </html>
 """
@@ -82,6 +82,22 @@ BODIES["index.html"] = """
       </div>
     </section>
 
+    <section id="super-bowl" class="shell" aria-labelledby="bowl-title" hidden>
+      <div class="bowl-card">
+        <header><span id="bowl-week"></span><h2 id="bowl-title">Super Bowl</h2><span id="bowl-state">Connecting</span></header>
+        <div id="bowl-teams"></div>
+        <div id="bowl-margin" aria-live="polite"></div>
+        <details open>
+          <summary>Starting lineups</summary>
+          <div id="bowl-players"></div>
+        </details>
+        <div class="bowl-footer"><span id="bowl-updated" role="status">Checking both Sleeper leagues…</span>
+          <button type="button" id="bowl-refresh">Refresh</button>
+        </div>
+      </div>
+      <nav id="bowl-links" aria-label="Playoff results"></nav>
+    </section>
+
     <section class="section home-dashboard" aria-label="Current league dashboard">
       <div class="shell dashboard-grid">
         <div class="dashboard-main">
@@ -98,7 +114,7 @@ BODIES["index.html"] = """
           </section>
 
           <section class="product-section" aria-labelledby="matchups-title">
-            <div class="product-heading compact-heading"><div><p class="section-kicker">This week</p><h2 id="matchups-title">Matchups</h2></div><span class="panel-status" id="matchup-week">Live scores</span></div>
+            <div class="product-heading compact-heading"><div><p class="section-kicker" id="matchup-caption">This week</p><h2 id="matchups-title">Matchups</h2></div><span class="panel-status" id="matchup-week">Live scores</span></div>
             <div class="conference-tabs" id="matchup-tabs" role="group" aria-label="Matchup conference">
               <button class="is-active afc-tab" type="button" data-panel-target="matchups-afc" aria-pressed="true">AFC</button>
               <button class="nfc-tab" type="button" data-panel-target="matchups-nfc" aria-pressed="false">NFC</button>
@@ -174,7 +190,7 @@ BODIES["players.html"] = """
       <div class="shell">
         <div class="page-heading split-heading">
           <div><p class="section-kicker gold-kicker">League player Hall of Fame</p><h1 id="players-title">The names behind the numbers.</h1></div>
-          <p class="section-intro">Every starter point, roster stop, playoff appearance, and transaction from the complete lineup era — 2017 through 2025.</p>
+          <p class="section-intro">Every starter point, roster stop, playoff appearance, and transaction from the complete lineup era — 2017 through 2026.</p>
         </div>
         <div class="player-headline-grid" id="player-headlines" aria-busy="true"><div class="skeleton stack"><span></span><span></span><span></span></div></div>
       </div>
@@ -244,7 +260,7 @@ BODIES["season.html"] = """
         <header class="season-hero">
           <div class="season-title-block">
             <p class="section-kicker">Season explorer</p>
-            <div class="season-year-line"><h1 id="season-title">2025</h1><span class="platform-chip" id="season-platform">Loading</span></div>
+            <div class="season-year-line"><h1 id="season-title">2026</h1><span class="platform-chip" id="season-platform">Loading</span></div>
             <label class="season-picker"><span>Choose season</span><select id="season-year" aria-label="Choose season"></select></label>
           </div>
           <div class="season-champion" id="season-champion" aria-live="polite"><div class="skeleton stack"><span></span></div></div>

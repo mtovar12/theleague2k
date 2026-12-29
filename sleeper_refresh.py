@@ -168,8 +168,19 @@ for key, rec in sorted(raw.items(), key=lambda kv: kv[0].split("_")[1]):
                 pk[0 if w == lo else 1] += 1
             pk[2].append(round(abs(pa - pb), 2))
     for g in rec.get("winners_bracket") or []:
+        week = playoff_start + int(g.get("r") or 1) - 1
+        # The bracket can lag the scored matchups until waivers clear. For a
+        # completed week only, resolve untied pairs without altering raw data.
+        if yr == season and week < current_week and not g.get("w") and not g.get("l"):
+            pair_rows = [m for m in rec["matchups"].get(str(week), [])
+                         if m["roster_id"] in (g.get("t1"), g.get("t2"))]
+            if (len(pair_rows) == 2 and pair_rows[0].get("matchup_id") is not None
+                    and pair_rows[0]["matchup_id"] == pair_rows[1].get("matchup_id")
+                    and all(m.get("points") is not None for m in pair_rows)):
+                hi, lo = sorted(pair_rows, key=lambda m: m["points"], reverse=True)
+                if hi["points"] > lo["points"]:
+                    g = dict(g, w=hi["roster_id"], l=lo["roster_id"])
         if g.get("w") and g.get("l"):
-            week = playoff_start + int(g.get("r") or 1) - 1
             pts = {m["roster_id"]: float(m.get("points") or 0) for m in (rec.get("matchups") or {}).get(str(week), [])}
             playoffs.append(dict(conf=conf, season=yr, round=g.get("r"), place=g.get("p"), winner=owner_of.get(g["w"]), loser=owner_of.get(g["l"]),
                                  week=week, wpts=round(pts.get(g["w"], 0), 2), lpts=round(pts.get(g["l"], 0), 2)))
@@ -189,6 +200,9 @@ yr = years[-1] if years else season
 if f"AFC_{yr}" in champions and f"NFC_{yr}" in champions and yr not in ch["super_bowls"]:
     finals_round = max(int(g.get("r") or 0) for k in (f"AFC_{yr}", f"NFC_{yr}") for g in raw[k].get("winners_bracket", []))
     sb_week = int(raw[f"AFC_{yr}"].get("playoff_week_start") or 14) + finals_round
+    # A live lead must never become a permanent title during a refresh.
+    if yr == season and current_week <= sb_week:
+        print("Super Bowl pending"); sys.exit(0)
     pts = {}
     for conf in ("AFC", "NFC"):
         rec = raw[f"{conf}_{yr}"]

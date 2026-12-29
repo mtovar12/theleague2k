@@ -348,7 +348,7 @@
     $("current-season").textContent = D.currentSeason || "2026";
     try {
       const state = await nflStatePromise;
-      const week = Math.max(1, Number(state.display_week || state.week || 1));
+      const week = Math.max(1, Number(state.week || state.display_week || 1));
       $("current-week").textContent = week;
       $("live-label").textContent = state.season_type === "pre" ? "Preseason" : "Live";
     } catch (error) {
@@ -384,12 +384,107 @@
     }
   }
 
+  function renderBowl() {
+    const root = $("super-bowl");
+    if (!root || D.finalists?.length !== 2) return;
+    const sides = D.finalists;
+    const week = sides[0].week;
+    const slots = ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX", "K", "D/ST"];
+    const state = $("bowl-state"), updated = $("bowl-updated"), refresh = $("bowl-refresh");
+    root.hidden = false;
+    $("bowl-week").textContent = D.currentSeason + " · Week " + week;
+    $("bowl-teams").innerHTML = sides.map(t => `
+      <div class="bowl-side ${t.conf.toLowerCase()}">
+        <span>${t.conf} champion</span>
+        <a href="owner.html?id=${encodeURIComponent(t.personId)}">${esc(displayName(t.personId))}</a>
+        <small>${esc(t.team)}</small>
+        <strong id="score-${t.conf}">—</strong>
+        <small>Beat ${esc(t.opponent)} · ${t.scored.toFixed(2)}–${t.allowed.toFixed(2)}</small>
+      </div>`).join("");
+    $("bowl-links").innerHTML = ["First round", "Semifinals", "Conference finals"].map((name, i) =>
+      `<a href="season.html?year=${D.currentSeason}&amp;week=${week - 3 + i}"><small>Week ${week - 3 + i}</small>${name} →</a>`).join("");
+    let last = "";
+    let pastWeek = false;
+    nflStatePromise.then(s => {
+      pastWeek = Number(s.season) > D.currentSeason || (Number(s.season) === D.currentSeason &&
+        (s.season_type === "post" || Number(s.week) > week));
+    }).catch(() => {});
+    function starter(m, i) {
+      const id = m.starters[i];
+      const name = !id || id === "0" ? "Empty slot" : i === 8 ? id + " D/ST" : playerInfo(id).name;
+      const points = m.starters_points?.[i] ?? m.players_points?.[id];
+      return `<span>${esc(name)}</span><b>${Number.isFinite(points) ? points.toFixed(2) : "—"}</b>`;
+    }
+    async function update() {
+      if (refresh.disabled || document.hidden) return;
+      refresh.disabled = true;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      try {
+        const teams = await Promise.all(sides.map(async t => {
+          const res = await fetch(`https://api.sleeper.app/v1/league/${D.leagueIds[t.conf]}/matchups/${week}`,
+            { cache: "no-store", signal: controller.signal });
+          if (!res.ok) throw Error("Sleeper unavailable");
+          const m = (await res.json()).find(row => row.roster_id === t.roster);
+          if (!Number.isFinite(m?.points) || !Array.isArray(m.starters)) throw Error("Incomplete score");
+          return m;
+        }));
+        const scores = teams.map(m => Math.round(m.points * 100));
+        const delta = scores[0] - scores[1];
+        const started = scores.some(Boolean) || teams.some(m => m.starters_points?.some(Boolean));
+        const final = pastWeek || D.champions.some(ch => ch.year === D.currentSeason && ch.type === "league");
+        const leader = sides[delta > 0 ? 0 : 1];
+        const rows = slots.map((slot, i) =>
+          `<div class="bowl-row"><div>${starter(teams[0], i)}</div><small>${slot}</small><div>${starter(teams[1], i)}</div></div>`).join("");
+        sides.forEach((t, i) => {
+          const score = $("score-" + t.conf);
+          score.textContent = (scores[i] / 100).toFixed(2);
+          score.classList.toggle("ahead", scores[i] > scores[1-i]);
+        });
+        $("bowl-players").innerHTML = rows;
+        $("bowl-margin").textContent = !started ? "Awaiting kickoff" : !delta ? "Tied" :
+          displayName(leader.personId) + (final ? " won by " : " leads by ") + (Math.abs(delta) / 100).toFixed(2);
+        state.textContent = final && started ? "Final" : started ? "Live score" : "Pregame";
+        last = new Date().toLocaleTimeString([], {hour: "numeric", minute: "2-digit", second: "2-digit"});
+        updated.textContent = "Sleeper · Updated " + last + " · Auto-refresh every 30s";
+      } catch {
+        state.textContent = "Feed delayed";
+        updated.textContent = (last ? "Showing scores from " + last : "Scores unavailable") + " · Retrying in 30s";
+      } finally {
+        clearTimeout(timeout);
+        refresh.disabled = false;
+      }
+    }
+    refresh.addEventListener("click", update);
+    document.addEventListener("visibilitychange", update);
+    setInterval(update, 30000);
+    update();
+  }
+
+  let seasonResults;
+  function getSeasonResults() {
+    return seasonResults ||= getJSON(`seasons/${D.currentSeason}.json`);
+  }
+
   async function renderMatchups(conference, elementId) {
     const element = $(elementId);
     if (!element) return;
     try {
+      if (D.finalists?.length === 2) {
+        const week = D.finalists[0].week - 1;
+        $("matchup-week").textContent = "Week " + week;
+        $("matchup-caption").textContent = "Playoff results";
+        const season = await getSeasonResults();
+        const games = season.weeks.find(w => w.week === week).matchups;
+        element.innerHTML = games.map((game, i) => {
+          if (game.conference !== conference) return "";
+          const team = t => `<span>${esc(displayName(t.personId, t.team))}<b>${t.score.toFixed(2)}</b></span>`;
+          return `<a class="playoff-result" href="season.html?year=${D.currentSeason}&amp;week=${week}&amp;game=${i}"><small>${esc(game.round)} →</small>${team(game.home)}${team(game.away)}</a>`;
+        }).join("");
+        return;
+      }
       const [context, state] = await Promise.all([getLeagueContext(conference), nflStatePromise]);
-      const week = Math.max(1, Math.min(18, Number(state.display_week || state.week || 1)));
+      const week = Math.max(1, Math.min(18, Number(state.week || state.display_week || 1)));
       if ($("matchup-week")) $("matchup-week").textContent = `Week ${week}`;
       const matchups = await getJSON(`https://api.sleeper.app/v1/league/${context.leagueId}/matchups/${week}`);
       const grouped = {};
@@ -435,7 +530,7 @@
     if (!element) return;
     try {
       const state = await nflStatePromise;
-      const week = Math.max(1, Math.min(18, Number(state.display_week || state.week || 1)));
+      const week = Math.max(1, Math.min(18, Number(state.week || state.display_week || 1)));
       const weeks = week > 1 ? [week, week - 1] : [week];
       const contexts = await Promise.all([getLeagueContext("AFC"), getLeagueContext("NFC")]);
       const requests = contexts.flatMap((context) => weeks.map((targetWeek) =>
@@ -569,6 +664,7 @@
   function seasonChampion(year) {
     const champion = D.champions.find((item) => String(item.year) === String(year));
     if (!champion) return "—";
+    if (champion.type === "conference" && Number(year) === D.currentSeason) return "Super Bowl pending";
     return champion.winners.map(championPerson).join(" · ");
   }
 
@@ -587,7 +683,7 @@
     const stack = $("season-list");
     if (!stack) return;
     const seasons = [];
-    ["2025", "2024", "2023", "2022"].forEach((year) => {
+    Object.keys(D.sleeperSeasons).sort().reverse().forEach((year) => {
       const data = D.sleeperSeasons[year];
       if (!data) return;
       seasons.push({ year, platform: "Sleeper", champion: seasonChampion(year), body: `<div class="season-columns"><div><h4 class="afc-text">AFC standings</h4>${table(["#", "Team · Owner", "Record", "PF", "PA", "Finish"], archiveRows(data.AFC, "avatar"))}</div><div><h4 class="nfc-text">NFC standings</h4>${table(["#", "Team · Owner", "Record", "PF", "PA", "Finish"], archiveRows(data.NFC, "avatar"))}</div></div>` });
@@ -696,7 +792,7 @@
         value: (player) => Number(player.pts || 0),
         format: (player) => formatNumber(player.pts, 1),
         support: (player) => [`${player.starts} starts`, `${player.weeks} roster weeks`],
-        glossary: "Points = fantasy points scored while in a starting lineup, 2017–2025."
+        glossary: "Points = fantasy points scored while in a starting lineup, 2017–2026."
       },
       winShares: {
         label: "Win share",
@@ -717,7 +813,7 @@
         value: (player) => Number(player.owners || 0),
         format: (player) => String(player.owners || 0),
         support: (player) => [`${player.weeks} roster weeks`, `${player.tx?.total || 0} transactions`],
-        glossary: "Owners = distinct owners from 2017–2025."
+        glossary: "Owners = distinct owners from 2017–2026."
       },
       mostTransactions: {
         label: "Transactions",
@@ -731,7 +827,7 @@
         value: (player) => Number(player.weeks || 0),
         format: (player) => String(player.weeks || 0),
         support: (player) => [`${player.starts} starts`, `${player.owners} owners`],
-        glossary: "Most weeks = total weekly roster appearances from 2017–2025."
+        glossary: "Most weeks = total weekly roster appearances from 2017–2026."
       }
     };
 
@@ -1442,7 +1538,7 @@
     return `<article class="season-game${expanded ? " is-expanded" : ""}" data-game-index="${gameIndex}">
       <div class="season-game-head">
         <span class="confchip ${esc(conferenceClass)}">${esc(conference)}</span>
-        <span>Game ${gameIndex + 1}</span>
+        <span>${esc(matchup.round || "Game " + (gameIndex + 1))}</span>
       </div>
       <div class="season-game-faceoff">
         ${team(matchup.home, "home", homeScore > awayScore)}
@@ -1557,6 +1653,10 @@
 
     function renderChampion() {
       const champion = D.champions.find((item) => String(item.year) === String(data.year));
+      if (D.finalists?.length === 2 && Number(data.year) === D.currentSeason) {
+        championRoot.innerHTML = '<a class="bowl-jump" href="index.html#super-bowl">Super Bowl scoreboard →</a>';
+        return;
+      }
       if (!champion?.winners?.length) {
         championRoot.innerHTML = '<div><small>Season champion</small><strong>—</strong></div>';
         return;
@@ -1703,7 +1803,7 @@
         content.hidden = true;
         errorRoot.hidden = false;
         errorRoot.innerHTML = unsupported
-          ? `<strong>${esc(year)} week-by-week scores are unavailable.</strong><p>The Season Explorer covers 2017 through 2025. The season archive still has standings and the championship result.</p><div><a href="archive.html">Season archive →</a></div>`
+          ? `<strong>${esc(year)} week-by-week scores are unavailable.</strong><p>The Season Explorer covers 2017 through 2026. The season archive still has standings and the championship result.</p><div><a href="archive.html">Season archive →</a></div>`
           : `<strong>${esc(year)} could not be loaded.</strong><p>Check the connection and try again, or return to the season archive.</p><div><button type="button" data-season-retry>Try again</button><a href="archive.html">Season archive →</a></div>`;
         replaceUrl();
       }
@@ -1783,6 +1883,7 @@
   wireTabs("matchup-tabs");
 
   if ($("live-afc")) {
+    renderBowl();
     renderStandings("AFC", "live-afc");
     renderStandings("NFC", "live-nfc");
     renderMatchups("AFC", "matchups-afc");

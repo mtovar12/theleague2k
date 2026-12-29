@@ -799,7 +799,7 @@ champions = [
     {"year": 2020, "type": "league", "winners": [entry(mfl_to_person.get(("2020", "0006")), "GridIron Throne")], "runner": entry(mfl_to_person.get(("2020", "0015")), "Sugar Belle (Daniel Q)"), "score": "116.48–113.48", "note": "A three-point championship."},
     {"year": 2021, "type": "league", "winners": [entry(mfl_to_person.get(("2021", "0010")), "Pickle Ricks")], "runner": entry(mfl_to_person.get(("2021", "0019")), "Kody Hutchins"), "score": "187.53–128.60", "note": "The highest championship score on record."},
 ]
-for year in range(2022, 2026):
+for year in range(2022, int(CURRENT_YEAR) + 1):
     conf_winner = {}
     for conference in ("AFC", "NFC"):
         result = sleeper_history.get("champions", {}).get(f"{conference}_{year}")
@@ -808,6 +808,8 @@ for year in range(2022, 2026):
         user_id = str(result["winner"])
         meta = sleeper_identities.get(user_id, {}).get(str(year), {})
         conf_winner[conference] = entry(user_to_person.get(user_id), meta.get("team") or meta.get("handle") or "—", conference)
+    if not conf_winner:
+        continue
     sb = CHAMPIONS_FILE.get("super_bowls", {}).get(str(year))
     if sb and conf_winner:
         champ = next((w for w in conf_winner.values() if w["personId"] == sb["champ_id"]), None)
@@ -940,7 +942,32 @@ for row in power_rankings.get("rows", []):
         current_people[row[1]].append(person_id)
 
 
+# Week 17 has no Sleeper matchup ID. Join by conference and roster ID.
+finalists = []
+for conf in ("AFC", "NFC"):
+    key = f"{conf}_{CURRENT_YEAR}"
+    result = sleeper_history.get("champions", {}).get(key)
+    if not result:
+        break
+    rec = _raw_2026[key]
+    roster = next(r for r in rec["rosters"] if str(r["owner_id"]) == result["winner"])
+    final = next(g for g in sleeper_history["playoffs"] if str(g["season"]) == CURRENT_YEAR
+                 and g["conf"] == conf and g["place"] == 1)
+    finalists.append(dict(conf=conf, roster=roster["roster_id"],
+                          personId=user_to_person[result["winner"]], week=final["week"] + 1,
+                          team=sleeper_identities[result["winner"]][CURRENT_YEAR]["team"],
+                          opponent=people[user_to_person[result["loser"]]]["name"],
+                          scored=final["wpts"], allowed=final["lpts"]))
+
+# Keep the lightweight name index current, including late-season pickups.
+player_db = json.loads((HISTORY / "sleeper_players.json").read_text())
+lookup = {sid: [p["full_name"], p["position"], p.get("team") or ""]
+          for sid, p in player_db.items() if p.get("full_name")
+          and p.get("position") in ("QB", "RB", "WR", "TE", "K") and (p.get("active") or p.get("team"))}
+(SITE / "players.js").write_text("window.PLAYERS=" + json.dumps(lookup, sort_keys=True, separators=(",", ":")) + ";\n")
+
 bundle = {
+    "finalists": finalists if len(finalists) == 2 else [],
     "built": date.today().isoformat(),
     "currentSeason": integer(CURRENT_YEAR),
     "leagueIds": {"AFC": "1309769596663795712", "NFC": "1309769564652855296"},

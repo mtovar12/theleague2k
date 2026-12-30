@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://sleepercdn.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap">
-  <link rel="stylesheet" href="styles.css?v=lcb26">
+  <link rel="stylesheet" href="styles.css?v=bench26">
 </head>
 <body data-page="index">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -63,6 +63,11 @@
         <details open>
           <summary>Starting lineups</summary>
           <div id="bowl-players"></div>
+        </details>
+        <details id="bowl-bench" open hidden>
+          <summary>Benches</summary>
+          <p>Bench points don’t count toward the score.</p>
+          <div id="bowl-reserves"></div>
         </details>
         <div class="bowl-footer"><span id="bowl-updated" role="status">Checking both Sleeper leagues…</span>
           <button type="button" id="bowl-refresh">Refresh</button>
@@ -126,6 +131,6 @@
   </footer>
   <script src="players.js?v=sb26"></script>
   <script src="data.js?v=sb26"></script>
-  <script src="app.js?v=sb26"></script>
+  <script src="app.js?v=bench26"></script>
 </body>
 </html>

@@ -415,6 +415,24 @@
       const points = m.starters_points?.[i] ?? m.players_points?.[id];
       return `<span>${esc(name)}</span><b>${Number.isFinite(points) ? points.toFixed(2) : "—"}</b>`;
     }
+    function benchMarkup(matchup, index) {
+      const side = sides[index];
+      const positions = ["QB", "RB", "WR", "TE", "K", "DEF"];
+      const starters = new Set(matchup.starters.map(String));
+      const bench = (matchup.players || []).filter(id => id && String(id) !== "0" && !starters.has(String(id)))
+        .map(playerInfo)
+        .sort((a, b) => positions.indexOf(a.position) - positions.indexOf(b.position) || a.name.localeCompare(b.name));
+      const players = bench.map(player => {
+        const points = matchup.players_points?.[player.id];
+        const defense = player.position === "DEF";
+        const name = defense ? player.id + " D/ST" : player.name;
+        const label = defense ? "D/ST" : player.position + " · " + player.team;
+        return `<li><span>${esc(name)}<small>${esc(label)}</small></span>
+          <b>${Number.isFinite(points) ? points.toFixed(2) : "—"}</b></li>`;
+      }).join("");
+      return `<div><h3>${esc(displayName(side.personId))}</h3>
+        <ul>${players || (matchup.players ? "<li>Empty bench</li>" : "<li>Bench unavailable</li>")}</ul></div>`;
+    }
     async function update() {
       if (refresh.disabled || document.hidden) return;
       refresh.disabled = true;
@@ -442,6 +460,8 @@
           score.classList.toggle("ahead", scores[i] > scores[1-i]);
         });
         $("bowl-players").innerHTML = rows;
+        $("bowl-reserves").innerHTML = teams.map(benchMarkup).join("");
+        $("bowl-bench").hidden = false;
         $("bowl-margin").textContent = !started ? "Awaiting kickoff" : !delta ? "Tied" :
           displayName(leader.personId) + (final ? " won by " : " leads by ") + (Math.abs(delta) / 100).toFixed(2);
         state.textContent = final && started ? "Final" : started ? "Live score" : "Pregame";

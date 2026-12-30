@@ -83,7 +83,7 @@ BODIES["index.html"] = """
     </section>
 
     <div class="shell">
-      <a id="last-chance" href="https://theleague2k26-last-chance.cladbulb8.chatgpt.site/">
+      <a id="last-chance" href="week18/" target="_top">
         <span><small>Week 18 · Open to all 24</small><strong>Last Chance Bowl</strong></span>
         <span>Survey &amp; lineup entry <b>·</b> Lock Jan 9 at 10 AM MT</span>
         <span class="entry-link">Open event</span>

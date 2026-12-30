@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#090d13">
+  <title>Last Chance Bowl · The League 2K</title>
+  <meta name="description" content="Complete the end-of-season survey and set your Week 18 lineup. Open to all 24 owners until Saturday, January 9 at 10 AM Mountain.">
+  <meta property="og:title" content="The League 2K · Last Chance Bowl">
+  <meta property="og:description" content="Take the survey and submit or edit your Week 18 lineup by Saturday, January 9 at 10 AM Mountain.">
+  <style>
+    body, html, iframe { margin: 0; width: 100%; height: 100%; border: 0; background: #090d13; }
+    iframe { display: block; }
+  </style>
+</head>
+<body>
+  <iframe title="End-of-season survey and Last Chance Bowl lineup"
+    referrerpolicy="no-referrer"
+    src="https://theleague2k26-last-chance.cladbulb8.chatgpt.site/"></iframe>
+  <script>
+    // The event header links back to the league. Restore full-page navigation there.
+    const eventFrame = document.querySelector('iframe');
+    eventFrame.addEventListener('load', () => {
+      const page = eventFrame.contentDocument;
+      if (page && page.URL === new URL('../', location.href).href) location.replace(page.URL);
+    });
+  </script>
+</body>
+</html>

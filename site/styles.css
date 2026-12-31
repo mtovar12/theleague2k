@@ -5702,3 +5702,8 @@ a.owner-mention:hover .owner-mention-primary {
   #last-chance small {font-size:9px;}
   #last-chance .entry-link {font-size:12px;padding:10px;}
 }
+
+#super-bowl { scroll-margin-top:110px; }
+#super-bowl .finals-entry { display:flex; flex-wrap:wrap; gap:6px 20px; align-items:center; justify-content:center; background:var(--surface-2); padding:14px; border-block:1px solid var(--line); text-align:center; }
+.finals-entry strong { color:var(--gold); font-size:16px; text-decoration:underline; text-underline-offset:4px; }
+.finals-entry span { color:var(--ink-2); font-size:14px; }

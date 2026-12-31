@@ -439,14 +439,52 @@
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 12000);
       try {
-        const teams = await Promise.all(sides.map(async t => {
-          const res = await fetch(`https://api.sleeper.app/v1/league/${D.leagueIds[t.conf]}/matchups/${week}`,
-            { cache: "no-store", signal: controller.signal });
-          if (!res.ok) throw Error("Sleeper unavailable");
-          const m = (await res.json()).find(row => row.roster_id === t.roster);
+        const load = async url => {
+          const res = await fetch(url, { cache: "no-store", signal: controller.signal });
+          if (!res.ok) throw Error("Feed unavailable");
+          return res.json();
+        };
+        const [board, ...leagues] = await Promise.all([
+          load("https://theleague2k26-last-chance.cladbulb8.chatgpt.site/api/championship"),
+          ...sides.map(t => load(`https://api.sleeper.app/v1/league/${D.leagueIds[t.conf]}/matchups/${week}`))
+        ]);
+        const byLeague = leagues.map(league => {
+          const scores = {};
+          for (const m of league) for (const [id, points] of Object.entries(m.players_points || {})) {
+            if (Number.isFinite(points)) scores[id] = points;
+          }
+          return scores;
+        });
+        const official = Object.assign({}, ...byLeague);
+        const squads = sides.map(t => board.squads[t.conf]);
+        if (squads.some(s => s?.ids?.length !== 15)) throw Error("Missing roster");
+        for (const p of board.labels) PLAYERS[p.id] = [p.name, p.pos[0], p.team];
+        // Sleeper only gives matchup points to rostered players. Score new free
+        // agents from the Week 17 stat feed using the two leagues' shared weights.
+        const needsStats = squads.some(s => s.revision && s.ids.some(id => !Number.isFinite(official[id])));
+        const stats = needsStats ? await load(`https://api.sleeper.app/v1/stats/nfl/regular/${D.currentSeason}/${week}`) : {};
+        if (!stats || (needsStats && !Object.keys(stats).length && Object.values(official).some(Boolean))) {
+          throw Error("Missing free agent stats");
+        }
+        function pointsFor(id, i) {
+          if (Number.isFinite(byLeague[i][id])) return byLeague[i][id];
+          if (Number.isFinite(official[id])) return official[id];
+          const raw = stats[id] || {};
+          const score = Object.entries(board.weights).reduce((total, [key, weight]) =>
+            total + (raw[key] || 0) * weight, 0);
+          return Math.round(score * 100) / 100;
+        }
+        const teams = sides.map((t, i) => {
+          const m = leagues[i].find(row => row.roster_id === t.roster);
           if (!Number.isFinite(m?.points) || !Array.isArray(m.starters)) throw Error("Incomplete score");
-          return m;
-        }));
+          const { ids, revision } = squads[i];
+          if (!revision) return m;
+          const starters = ids.slice(0, 9);
+          const starters_points = starters.map(id => pointsFor(id, i));
+          const points = starters_points.reduce((sum, n) => sum + Math.round(n * 100), 0) / 100;
+          return { players: ids, starters, starters_points, points,
+            players_points: Object.fromEntries(ids.map(id => [id, pointsFor(id, i)])) };
+        });
         const scores = teams.map(m => Math.round(m.points * 100));
         const delta = scores[0] - scores[1];
         const started = scores.some(Boolean) || teams.some(m => m.starters_points?.some(Boolean));
@@ -466,7 +504,7 @@
           displayName(leader.personId) + (final ? " won by " : " leads by ") + (Math.abs(delta) / 100).toFixed(2);
         state.textContent = final && started ? "Final" : started ? "Live score" : "Pregame";
         last = new Date().toLocaleTimeString([], {hour: "numeric", minute: "2-digit", second: "2-digit"});
-        updated.textContent = "Sleeper · Updated " + last + " · Auto-refresh every 30s";
+        updated.textContent = (squads.some(s => s.revision) ? "League lineups · Sleeper stats · " : "Sleeper · ") + "Updated " + last + " · Auto-refresh every 30s";
       } catch {
         state.textContent = "Feed delayed";
         updated.textContent = (last ? "Showing scores from " + last : "Scores unavailable") + " · Retrying in 30s";

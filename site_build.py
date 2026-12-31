@@ -33,7 +33,7 @@ HEAD = """<!doctype html>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://sleepercdn.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap">
-  <link rel="stylesheet" href="styles.css?v=bench26">
+  <link rel="stylesheet" href="styles.css?v=champ26">
 </head>
 <body data-page="{slug}">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -63,7 +63,7 @@ FOOT = """  </main>
   </footer>
   <script src="players.js?v=sb26"></script>
   <script src="data.js?v=sb26"></script>
-  <script src="app.js?v=bench26"></script>
+  <script src="app.js?v=champ26"></script>
 </body>
 </html>
 """
@@ -93,6 +93,7 @@ BODIES["index.html"] = """
       <div class="bowl-card">
         <header><span id="bowl-week"></span><h2 id="bowl-title">Super Bowl</h2><span id="bowl-state">Connecting</span></header>
         <div id="bowl-teams"></div>
+        <a class="finals-entry" href="championship/" target="_top"><strong>Manage Super Bowl lineup</strong><span>Finalists · Use your survey PIN for swaps and add/drops</span></a>
         <div id="bowl-margin" aria-live="polite"></div>
         <details open>
           <summary>Starting lineups</summary>
